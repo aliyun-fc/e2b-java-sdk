@@ -58,6 +58,14 @@ public class NewSandbox {
     @JsonProperty("autoPause")
     private Boolean autoPause;
 
+    /**
+     * Whether auto-pause preserves memory in addition to the filesystem.
+     * null/omitted: gateway default (true). false: filesystem-only auto-pause.
+     * Requires {@code autoPause=true}; {@code autoResume} requires this to not be false.
+     */
+    @JsonProperty("autoPauseMemory")
+    private Boolean autoPauseMemory;
+
     /** Auto-resume a paused sandbox when accessed. */
     @JsonProperty("autoResume")
     private SandboxAutoResumeConfig autoResume;

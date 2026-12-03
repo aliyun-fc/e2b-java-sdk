@@ -8,7 +8,7 @@
 | 创建沙箱 | `create(template, config[, NewSandbox])` / `create(NewSandbox, config)` |
 | 连接已存在沙箱 | `connect(sandboxId, config[, timeout])` |
 | 销毁 | `kill()` / `kill(sandboxId, config)` |
-| 暂停 | `pause()` / `pause(sandboxId, config)` |
+| 暂停 | `pause([memory])` / `pause(sandboxId, config[, memory])`（memory=false 仅保存文件系统） |
 | 恢复 | `connect(...)`（auto-resume 由 `NewSandbox.autoResume` 控制） |
 | 设置超时 | `setTimeout(seconds)` / `setTimeout(sandboxId, seconds, config)` |
 | 查询信息 | `getInfo()` / `getInfo(sandboxId, config)` |
@@ -28,7 +28,7 @@ getInfo() 仍然发起请求，不刷新原对象的快照；重新 connect 得�
 Code Interpreter 通过 ci.getSandbox() 读取相同属性，不增加请求。
 
 ### 创建参数（`dev.e2b.sdk.model.NewSandbox`）
-`templateId` / `templateName`、`timeout`、`metadata`、`envVars`、`secure`、`allowInternetAccess`、`autoPause`、`autoResume`、`network`、`mcp`、`volumeMounts`
+`templateId` / `templateName`、`timeout`、`metadata`、`envVars`、`secure`、`allowInternetAccess`、`autoPause`、`autoPauseMemory`、`autoResume`、`network`、`mcp`、`volumeMounts`
 
 创建沙箱时，`envVars` 的键和值会去除首尾空白，空白键会被丢弃，归一化后的空 map 不下发。
 值为 `null` 的条目会转为 `""`；创建沙箱时，这会用空字符串覆盖模板中的同名变量。要保留模板值，请省略该键。
@@ -111,6 +111,7 @@ Code Interpreter 通过 ci.getSandbox() 读取相同属性，不增加请求。
 | `StaticPauseE2eTest` | pause | ✅ |
 | `SandboxLifecycleE2eTest` | setTimeout / getInfo / isRunning / list | ✅ |
 | `LifecycleE2eTest` | autoPause / autoResume / setTimeout | ✅ |
+| `PauseMemoryE2eTest` | pause(memory=false) 仅文件系统 / autoPauseMemory 创建参数 / connect 恢复 | 需网关支持 pause memory |
 | `InternetAccessE2eTest` | allowInternetAccess（true / false） | ✅（egress 强制依赖环境） |
 | `SnapshotAndNetworkE2eTest` | createSnapshot / updateNetwork | ✅（运行时 egress 依赖环境） |
 | `OssMountE2eTest` | OSS 挂载读写 | ✅ |
@@ -119,4 +120,4 @@ Code Interpreter 通过 ci.getSandbox() 读取相同属性，不增加请求。
 | `JuiceFsE2eTest` | JuiceFS 挂载读写 | gated（`E2E_JUICEFS_*`） |
 
 ### 单元测试
-`SandboxTest`、`TemplateTest`、`CommandsStreamTest`、`CodeInterpreterParseTest`（NDJSON 解析）、`StorageMountsTest`（挂载 metadata 序列化）— 共 25 项。
+`SandboxTest`、`PauseMemoryTest`（pause memory 线路格式 / autoPauseMemory 序列化 / 客户端校验）、`TemplateTest`、`CommandsStreamTest`、`CodeInterpreterParseTest`（NDJSON 解析）、`StorageMountsTest`（挂载 metadata 序列化）。
