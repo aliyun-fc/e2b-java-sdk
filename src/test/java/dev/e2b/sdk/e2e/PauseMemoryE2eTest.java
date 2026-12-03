@@ -8,7 +8,6 @@ import dev.e2b.sdk.sandbox.CommandHandle;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Filesystem-only pause (memory=false) and autoPauseMemory creation parameter.
@@ -37,7 +36,7 @@ class PauseMemoryE2eTest extends E2eTestBase {
                 assertEquals(content, file.getStdout());
 
                 CommandResult proc = resumed.getCommands().run("kill -0 " + pid + " 2>/dev/null");
-                assumeTrue(proc.getExitCode() != 0,
+                assertNotEquals(0, proc.getExitCode(),
                         "background process should not survive filesystem-only pause");
             } finally {
                 E2eSupport.killQuietly(resumed);
@@ -127,9 +126,8 @@ class PauseMemoryE2eTest extends E2eTestBase {
             } finally {
                 E2eSupport.killQuietly(resumed);
             }
-        } catch (RuntimeException e) {
+        } finally {
             E2eSupport.killQuietly(sandbox);
-            throw e;
         }
     }
 
