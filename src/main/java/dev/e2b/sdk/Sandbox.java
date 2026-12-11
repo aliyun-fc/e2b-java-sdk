@@ -3,6 +3,7 @@ package dev.e2b.sdk;
 import dev.e2b.sdk.client.ApiResponse;
 import dev.e2b.sdk.client.ConnectionConfig;
 import dev.e2b.sdk.client.E2bApiClient;
+import dev.e2b.sdk.exception.InvalidArgumentException;
 import dev.e2b.sdk.exception.SandboxException;
 import dev.e2b.sdk.exception.SandboxNotFoundException;
 import dev.e2b.sdk.model.*;
@@ -150,6 +151,8 @@ public class Sandbox implements AutoCloseable {
             body = copyWithEnvVars(body, EnvVars.normalize(body.getEnvVars()));
         }
 
+        validateLifecycleOpts(body);
+
         ApiResponse<SandboxInfo> response = api.postWithResponse("/sandboxes", body, SandboxInfo.class);
         SandboxInfo info = response.getBody();
         return new Sandbox(info, config, api, info.getEnvdAccessToken(), info.getTrafficAccessToken(),
@@ -250,13 +253,29 @@ public class Sandbox implements AutoCloseable {
     }
 
     /**
-     * Pause this sandbox (preserves state; can be resumed later).
+     * Pause this sandbox (preserves filesystem and memory; can be resumed later via connect).
      *
      * @return pause result plus {@code requestId} from response headers
      */
     public PauseSandboxOutput pause() {
-        ApiResponse<Void> response = apiClient.postWithResponse(
-                "/sandboxes/" + sandboxId + "/pause", Void.class);
+        return pause((Boolean) null);
+    }
+
+    /**
+     * Pause this sandbox with optional memory control.
+     *
+     * @param memory null: gateway default (memory preserved, empty request body);
+     *               true: preserve memory and filesystem;
+     *               false: filesystem-only — processes and memory are not restored,
+     *               resume via explicit {@link #connect}
+     * @return pause result plus {@code requestId} from response headers
+     */
+    public PauseSandboxOutput pause(Boolean memory) {
+        String path = "/sandboxes/" + sandboxId + "/pause";
+        ApiResponse<Void> response = (memory == null)
+                ? apiClient.postWithResponse(path, Void.class)
+                : apiClient.postWithResponse(path,
+                        Collections.singletonMap("memory", memory), Void.class);
         return PauseSandboxOutput.builder()
                 .requestId(response.requestId())
                 .headers(response.headersAsMap())
@@ -478,13 +497,29 @@ public class Sandbox implements AutoCloseable {
     }
 
     /**
-     * Pause a sandbox by ID.
+     * Pause a sandbox by ID (preserves filesystem and memory).
      *
      * @return pause result plus {@code requestId} from response headers
      */
     public static PauseSandboxOutput pause(String sandboxId, ConnectionConfig config) {
-        ApiResponse<Void> response = new E2bApiClient(config)
-                .postWithResponse("/sandboxes/" + sandboxId + "/pause", Void.class);
+        return pause(sandboxId, config, null);
+    }
+
+    /**
+     * Pause a sandbox by ID with optional memory control.
+     *
+     * @param memory null: gateway default (memory preserved, empty request body);
+     *               true: preserve memory and filesystem;
+     *               false: filesystem-only — resume via explicit connect
+     * @return pause result plus {@code requestId} from response headers
+     */
+    public static PauseSandboxOutput pause(String sandboxId, ConnectionConfig config, Boolean memory) {
+        String path = "/sandboxes/" + sandboxId + "/pause";
+        E2bApiClient api = new E2bApiClient(config);
+        ApiResponse<Void> response = (memory == null)
+                ? api.postWithResponse(path, Void.class)
+                : api.postWithResponse(path,
+                        Collections.singletonMap("memory", memory), Void.class);
         return PauseSandboxOutput.builder()
                 .requestId(response.requestId())
                 .headers(response.headersAsMap())
@@ -573,6 +608,24 @@ public class Sandbox implements AutoCloseable {
     // Helpers
     // -------------------------------------------------------------------------
 
+    private static void validateLifecycleOpts(NewSandbox opts) {
+        boolean autoResumeEnabled = opts.getAutoResume() != null
+                && Boolean.TRUE.equals(opts.getAutoResume().getEnabled());
+
+        if (opts.getAutoPauseMemory() != null && !Boolean.TRUE.equals(opts.getAutoPause())) {
+            throw new InvalidArgumentException(
+                    "autoPauseMemory requires autoPause to be enabled (on_timeout=pause)");
+        }
+        if (autoResumeEnabled && Boolean.FALSE.equals(opts.getAutoPauseMemory())) {
+            throw new InvalidArgumentException(
+                    "autoResume requires autoPauseMemory to be true");
+        }
+        if (autoResumeEnabled && !Boolean.TRUE.equals(opts.getAutoPause())) {
+            throw new InvalidArgumentException(
+                    "autoResume requires autoPause to be enabled (on_timeout=pause)");
+        }
+    }
+
     private static String urlEncode(String value) {
         try {
             return java.net.URLEncoder.encode(value, "UTF-8");
@@ -604,6 +657,7 @@ public class Sandbox implements AutoCloseable {
                 .secure(src.getSecure())
                 .allowInternetAccess(src.getAllowInternetAccess())
                 .autoPause(src.getAutoPause())
+                .autoPauseMemory(src.getAutoPauseMemory())
                 .autoResume(src.getAutoResume())
                 .network(src.getNetwork())
                 .mcp(src.getMcp())

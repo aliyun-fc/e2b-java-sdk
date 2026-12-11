@@ -98,6 +98,7 @@ NewSandbox opts = NewSandbox.builder()
         .metadata(Map.of("owner", "team-a"))   // arbitrary key/value metadata
         .envVars(Map.of("MY_VAR", "value"))    // environment variables
         .autoPause(true)                       // pause instead of kill on timeout
+        .autoPauseMemory(false)                // filesystem-only auto-pause (requires autoPause)
         .build();
 Sandbox sandbox = Sandbox.create("base", config, opts);
 
@@ -110,13 +111,26 @@ sandbox.isRunning();       // liveness check
 sandbox.getMetrics();      // CPU / memory / disk metrics
 sandbox.getHost(3000);     // public hostname for an exposed port
 sandbox.pause();           // preserve state; resume later via connect()
+sandbox.pause(false);      // filesystem-only; processes/memory lost, resume via connect()
 sandbox.kill();            // terminate now
 
 // List sandboxes (defaults to running; supports metadata/state filters + pagination)
 Sandbox.list(config);
 Sandbox.kill(sandboxId, config);
 Sandbox.pause(sandboxId, config);
+Sandbox.pause(sandboxId, config, false);  // filesystem-only pause by ID
 ```
+
+`pause(memory)` accepts a tri-state `Boolean`: `null` (or no-arg `pause()`) sends an
+empty body and the gateway preserves memory by default; `true` explicitly preserves
+memory; `false` saves only the filesystem — processes and RAM are lost. Filesystem-only
+paused sandboxes must be resumed via explicit `connect()`, never auto-resume.
+
+`autoPauseMemory` on `NewSandbox` is also tri-state: omitted/null defaults to `true`
+(memory preserved on timeout pause); `false` makes timeout pauses filesystem-only.
+It requires `autoPause(true)`. `autoResume(enabled=true)` requires `autoPauseMemory`
+to not be `false`. Invalid combinations throw `InvalidArgumentException` client-side
+before any HTTP request.
 
 For sandbox creation, `envVars` keys and values are trimmed,
 blank keys are dropped, and empty maps are omitted from the request. A `null` value
